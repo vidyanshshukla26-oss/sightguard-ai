@@ -1,0 +1,37 @@
+<resources>
+    <string name="app_name">SightGuard AI</string>
+    <string name="brand_title">SIGHTGUARD AI</string>
+    <string name="brand_subtitle">TACTICAL ASSISTIVE VISION</string>
+
+    <!-- Permission Screen -->
+    <string name="permission_title">CAMERA VISION REQUIRED</string>
+    <string name="permission_description">SightGuard AI uses your live camera locally on-device to detect nearby obstacles, estimate distance, and speak real-time navigation alerts. Video frames stay private on your phone.</string>
+    <string name="permission_denied_hint">Camera access was denied. Enable Camera permission in Android Settings or tap below to retry.</string>
+    <string name="action_enable_camera">ENABLE CAMERA</string>
+    <string name="action_open_app_settings">OPEN DEVICE SETTINGS</string>
+
+    <!-- Live Camera HUD -->
+    <string name="status_ai_online">AI ONLINE</string>
+    <string name="status_ai_paused">AI PAUSED</string>
+    <string name="status_depth_arcore">DEPTH: ARCORE</string>
+    <string name="status_depth_sensor">DEPTH: SENSOR</string>
+    <string name="status_depth_unavailable">DEPTH: N/A</string>
+    <string name="nearest_obstacle_header">NEAREST OBSTACLE</string>
+    <string name="path_clear_title">SCANNING PATH</string>
+    <string name="path_clear_subtitle">No immediate hazards detected in view</string>
+    <string name="distance_unavailable_label">DIST N/A</string>
+
+    <!-- Primary Controls -->
+    <string name="action_pause_assistance">PAUSE</string>
+    <string name="action_resume_assistance">RESUME</string>
+    <string name="action_voice_repeat">REPEAT</string>
+    <string name="action_settings">SETTINGS</string>
+    <string name="action_torch">Torch</string>
+    <string name="action_switch_camera">Switch Camera</string>
+    <string name="action_ai_companion">AI Companion</string>
+    <string name="action_diagnostics">Diagnostics</string>
+    <string name="action_help">Help</string>
+
+    <!-- Safety Disclaimer -->
+    <string name="safety_disclaimer_short">Assistive awareness aid only. Never replace a white cane, guide dog, or mobility training.</string>
+</resources>

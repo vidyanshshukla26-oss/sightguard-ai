@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "SightGuard AI",
+    "slug": "sightguard-ai",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.aistudio.sightguard.expo"
+    },
+    "android": {
+      "package": "com.aistudio.sightguard.expo"
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow SightGuard AI to show a live camera preview.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ]
+    ]
+  }
+}

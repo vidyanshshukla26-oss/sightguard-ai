@@ -1,0 +1,6 @@
+{
+  "name": "SightGuard AI",
+  "description": "Offline-first real-time obstacle detection, depth estimation, and voice navigation assistive vision app with hybrid Gemini AI and Google Maps companion.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
