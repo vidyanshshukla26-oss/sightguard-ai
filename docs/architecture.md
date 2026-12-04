@@ -17,4 +17,5 @@ CameraX (Preview + ImageAnalysis KEEP_ONLY_LATEST)
 - Real-time camera frames remain strictly in volatile memory on-device and are discarded immediately after inference.
 - No background video recording or automatic frame uploads occur.
 - Opt-in Detection History in Room (`SightGuardDatabase`) is disabled by default and stores only obstacle category, directional zone, nullable distance, danger tier, and timestamp.
+- Users can explicitly export the most recent locally stored detection metadata as CSV through Android's system document picker; no images are included or exported automatically.
 - Cloud Gemini AI and Google Maps Grounding (`GeminiCompanionRepository`) execute exclusively on explicit user action inside the AI Companion sheet via Firebase AI Logic with App Check attestation.

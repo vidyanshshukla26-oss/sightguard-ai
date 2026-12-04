@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -58,6 +59,7 @@ fun DiagnosticsHistorySheet(
     history: List<DetectionEventEntity>,
     onToggleSaveHistory: (Boolean) -> Unit,
     onClearHistory: () -> Unit,
+    onExportHistory: () -> Unit,
     onDismiss: () -> Unit
 ) {
     BackHandler(onBack = onDismiss)
@@ -139,7 +141,7 @@ fun DiagnosticsHistorySheet(
                         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                             Text("OPT-IN DETECTION HISTORY", style = TelemetryTextStyle, color = NeonViolet)
                             Text(
-                                text = "Stores category & timestamp locally only. Zero camera images or video are saved.",
+                                text = "Stores detection metadata locally. CSV export includes no camera images.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = TextSecondary
                             )
@@ -155,6 +157,16 @@ fun DiagnosticsHistorySheet(
                     }
 
                     if (history.isNotEmpty()) {
+                        OutlinedButton(
+                            onClick = onExportHistory,
+                            border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.7f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Filled.FileDownload, contentDescription = null, tint = NeonCyan)
+                            Spacer(modifier = Modifier.padding(4.dp))
+                            Text("EXPORT HISTORY AS CSV (${history.size})", color = NeonCyan)
+                        }
+
                         OutlinedButton(
                             onClick = onClearHistory,
                             border = BorderStroke(1.dp, HazardCrimson.copy(alpha = 0.7f)),

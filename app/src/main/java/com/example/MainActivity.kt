@@ -6,6 +6,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.util.Log
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -19,8 +21,11 @@ import androidx.compose.runtime.setValue
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.ai.configureAppCheck
+import com.example.data.local.DetectionEventEntity
+import com.example.data.local.DetectionHistoryCsv
 import com.example.presentation.ActiveSheet
 import com.example.presentation.SightGuardViewModel
 import com.example.presentation.camera.CameraPermissionScreen
@@ -30,6 +35,10 @@ import com.example.presentation.sheets.GeminiCompanionSheet
 import com.example.presentation.sheets.HelpTutorialSheet
 import com.example.presentation.sheets.SettingsSheet
 import com.example.ui.theme.SightGuardTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -56,6 +65,12 @@ class MainActivity : ComponentActivity() {
             val companionMode by viewModel.companionMode.collectAsStateWithLifecycle()
             val mapsSources by viewModel.mapsSources.collectAsStateWithLifecycle()
             val pendingAttachment by viewModel.pendingAttachmentPreview.collectAsStateWithLifecycle()
+
+            val historyExportLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.CreateDocument("text/csv")
+            ) { uri ->
+                if (uri != null) saveDetectionHistory(uri, history)
+            }
 
             var hasCameraPermission by remember {
                 mutableStateOf(
@@ -149,6 +164,9 @@ class MainActivity : ComponentActivity() {
                                 viewModel.updateSafetySettings { it.copy(saveDetectionHistory = enabled) }
                             },
                             onClearHistory = { viewModel.clearDetectionHistory() },
+                            onExportHistory = {
+                                historyExportLauncher.launch("sightguard-detection-history.csv")
+                            },
                             onDismiss = { viewModel.closeSheet() }
                         )
 
@@ -180,5 +198,31 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun saveDetectionHistory(uri: Uri, history: List<DetectionEventEntity>) {
+        if (history.isEmpty()) return
+
+        val csv = DetectionHistoryCsv.encode(history)
+        lifecycleScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val output = contentResolver.openOutputStream(uri)
+                        ?: throw IOException("Unable to open selected export destination.")
+                    output.use { it.write(csv.toByteArray(Charsets.UTF_8)) }
+                }
+                Toast.makeText(this@MainActivity, "Detection history exported.", Toast.LENGTH_SHORT).show()
+            } catch (error: IOException) {
+                Log.e(TAG, "Failed to export detection history.", error)
+                Toast.makeText(this@MainActivity, "Could not export detection history.", Toast.LENGTH_LONG).show()
+            } catch (error: SecurityException) {
+                Log.e(TAG, "Export destination permission was denied.", error)
+                Toast.makeText(this@MainActivity, "Could not access the selected export location.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private companion object {
+        const val TAG = "MainActivity"
     }
 }
