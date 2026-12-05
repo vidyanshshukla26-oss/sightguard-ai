@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -16,6 +17,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -27,11 +30,16 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.core.audio.TtsStatus
 import com.example.data.local.DetectionEventEntity
+import com.example.data.local.DetectionHistoryFilter
 import com.example.domain.model.DiagnosticsSnapshot
 import com.example.domain.model.SafetySettings
 import com.example.ui.theme.CyberCardBg
@@ -64,6 +72,8 @@ fun DiagnosticsHistorySheet(
 ) {
     BackHandler(onBack = onDismiss)
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var selectedFilter by remember { mutableStateOf(DetectionHistoryFilter.ALL) }
+    val filteredHistory = selectedFilter.apply(history)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -157,6 +167,31 @@ fun DiagnosticsHistorySheet(
                     }
 
                     if (history.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            DetectionHistoryFilter.values().forEach { filter ->
+                                FilterChip(
+                                    selected = selectedFilter == filter,
+                                    onClick = { selectedFilter = filter },
+                                    label = { Text(filter.label) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = NeonCyan.copy(alpha = 0.18f),
+                                        selectedLabelColor = NeonCyan
+                                    )
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = "SHOWING ${filteredHistory.size} OF ${history.size} EVENTS",
+                            style = TelemetryTextStyle,
+                            color = TextSecondary
+                        )
+
                         OutlinedButton(
                             onClick = onExportHistory,
                             border = BorderStroke(1.dp, NeonCyan.copy(alpha = 0.7f)),
@@ -178,13 +213,21 @@ fun DiagnosticsHistorySheet(
                         }
 
                         val formatter = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
-                        history.take(20).forEach { event ->
-                            val dist = event.distanceMeters?.let { "${(it * 10f).roundToInt() / 10f}m" } ?: "N/A"
-                            DiagnosticRow(
-                                label = "${event.category} (${event.direction})",
-                                value = "${event.dangerLevel} • $dist • ${formatter.format(Date(event.timestampMs))}",
-                                valueColor = TextSecondary
+                        if (filteredHistory.isEmpty()) {
+                            Text(
+                                text = "No events match this danger level.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextSecondary
                             )
+                        } else {
+                            filteredHistory.take(20).forEach { event ->
+                                val dist = event.distanceMeters?.let { "${(it * 10f).roundToInt() / 10f}m" } ?: "N/A"
+                                DiagnosticRow(
+                                    label = "${event.category} (${event.direction})",
+                                    value = "${event.dangerLevel} • $dist • ${formatter.format(Date(event.timestampMs))}",
+                                    valueColor = TextSecondary
+                                )
+                            }
                         }
                     } else {
                         Text(
