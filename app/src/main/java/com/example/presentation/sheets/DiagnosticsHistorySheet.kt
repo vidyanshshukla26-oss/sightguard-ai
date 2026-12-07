@@ -2,6 +2,7 @@ package com.example.presentation.sheets
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.example.core.audio.TtsStatus
 import com.example.data.local.DetectionEventEntity
 import com.example.data.local.DetectionHistoryFilter
+import com.example.data.local.summarizeDetectionHistory
 import com.example.domain.model.DiagnosticsSnapshot
 import com.example.domain.model.SafetySettings
 import com.example.ui.theme.CyberCardBg
@@ -74,6 +75,7 @@ fun DiagnosticsHistorySheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedFilter by remember { mutableStateOf(DetectionHistoryFilter.ALL) }
     val filteredHistory = selectedFilter.apply(history)
+    val historySummary = summarizeDetectionHistory(history)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -167,6 +169,25 @@ fun DiagnosticsHistorySheet(
                     }
 
                     if (history.isNotEmpty()) {
+                        Text("SAVED EVENT BREAKDOWN", style = TelemetryTextStyle, color = NeonViolet)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            HistorySeverityCount("CRITICAL", historySummary.critical, HazardCrimson, Modifier.weight(1f))
+                            HistorySeverityCount("HIGH RISK", historySummary.highRisk, HazardAmber, Modifier.weight(1f))
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            HistorySeverityCount("MODERATE", historySummary.moderate, NeonViolet, Modifier.weight(1f))
+                            HistorySeverityCount("LOW", historySummary.low, SafeEmerald, Modifier.weight(1f))
+                        }
+                        if (historySummary.other > 0) {
+                            Text("OTHER: ${historySummary.other}", style = TelemetryTextStyle, color = TextSecondary)
+                        }
+
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -238,6 +259,30 @@ fun DiagnosticsHistorySheet(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun HistorySeverityCount(
+    label: String,
+    count: Int,
+    color: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        color = CyberCardBg,
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, DividerSubtle),
+        modifier = modifier
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(label, style = TelemetryTextStyle, color = color)
+            Text(count.toString(), style = TelemetryTextStyle, color = TextPrimary)
         }
     }
 }

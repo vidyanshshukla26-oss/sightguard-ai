@@ -1,6 +1,6 @@
 package com.example.data.local
 
-enum class DetectionHistoryFilter(val label: String, private val dangerLabel: String?) {
+enum class DetectionHistoryFilter(val label: String, val dangerLabel: String?) {
     ALL("ALL", null),
     CRITICAL("CRITICAL", "CRITICAL"),
     HIGH("HIGH", "HIGH RISK"),
