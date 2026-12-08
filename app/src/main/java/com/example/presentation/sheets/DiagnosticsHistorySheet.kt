@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -28,6 +29,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -76,6 +78,7 @@ fun DiagnosticsHistorySheet(
     var selectedFilter by remember { mutableStateOf(DetectionHistoryFilter.ALL) }
     val filteredHistory = selectedFilter.apply(history)
     val historySummary = summarizeDetectionHistory(history)
+    var showClearConfirmation by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -224,7 +227,7 @@ fun DiagnosticsHistorySheet(
                         }
 
                         OutlinedButton(
-                            onClick = onClearHistory,
+                            onClick = { showClearConfirmation = true },
                             border = BorderStroke(1.dp, HazardCrimson.copy(alpha = 0.7f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -258,6 +261,32 @@ fun DiagnosticsHistorySheet(
                         )
                     }
                 }
+            }
+
+            if (showClearConfirmation) {
+                AlertDialog(
+                    onDismissRequest = { showClearConfirmation = false },
+                    title = { Text("Clear saved detection history?") },
+                    text = { Text("This permanently deletes all saved events and cannot be undone.") },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                showClearConfirmation = false
+                                onClearHistory()
+                            }
+                        ) {
+                            Text("CLEAR HISTORY", color = HazardCrimson)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showClearConfirmation = false }) {
+                            Text("CANCEL")
+                        }
+                    },
+                    containerColor = CyberPanelBg,
+                    titleContentColor = TextPrimary,
+                    textContentColor = TextSecondary
+                )
             }
         }
     }
