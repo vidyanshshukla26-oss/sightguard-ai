@@ -1,7 +1,6 @@
 package com.example.presentation.camera
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -35,9 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -87,15 +85,17 @@ fun CameraPermissionScreen(
         ) {
             Box(
                 modifier = Modifier
-                    .size(104.dp)
+                    .size(88.dp)
                     .clip(CircleShape)
-                    .border(2.dp, NeonCyan, CircleShape)
+                    .background(NeonCyan.copy(alpha = 0.12f))
+                    .border(1.dp, NeonCyan.copy(alpha = 0.6f), CircleShape),
+                contentAlignment = Alignment.Center
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.img_cyber_guide_avatar),
-                    contentDescription = "SightGuard AI optical assistant emblem",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
+                Icon(
+                    imageVector = Icons.Filled.Visibility,
+                    contentDescription = null,
+                    tint = NeonCyan,
+                    modifier = Modifier.size(40.dp)
                 )
             }
 

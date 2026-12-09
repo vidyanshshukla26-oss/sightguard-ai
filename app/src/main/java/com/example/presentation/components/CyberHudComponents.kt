@@ -1,13 +1,7 @@
 package com.example.presentation.components
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -17,13 +11,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Info
@@ -43,19 +37,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.R
 import com.example.domain.model.DangerLevel
 import com.example.domain.model.FusedObstacle
 import com.example.domain.model.MotionTrend
 import com.example.ui.theme.CyberCardBg
 import com.example.ui.theme.CyberPanelBg
+import com.example.ui.theme.DividerSubtle
 import com.example.ui.theme.HazardAmber
 import com.example.ui.theme.HazardCrimson
 import com.example.ui.theme.NeonCyan
@@ -236,83 +228,45 @@ fun DetectionOverlayCanvas(
 }
 
 /**
- * Subtle corner holographic mini avatar and audio waveform visualizer that activates
- * during speech playback without obstructing the camera preview.
+ * Compact voice-status indicator that stays out of the camera's way.
  */
 @Composable
-fun HolographicCompanionWidget(
+fun VoiceStatusWidget(
     isSpeaking: Boolean,
     spokenText: String,
     modifier: Modifier = Modifier
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "holoWave")
-    val wavePhase by infiniteTransition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 550),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "waveAmp"
-    )
-
-    val activeBorder = if (isSpeaking) NeonCyan else NeonViolet.copy(alpha = 0.6f)
+    val activeBorder = if (isSpeaking) NeonCyan else DividerSubtle
 
     Surface(
         modifier = modifier.semantics {
             contentDescription = if (isSpeaking) {
-                "SightGuard voice assistant speaking: $spokenText"
+                "SightGuard voice alert speaking: $spokenText"
             } else {
-                "SightGuard voice assistant standby"
+                "SightGuard voice alerts ready"
             }
         },
-        color = CyberPanelBg.copy(alpha = 0.82f),
-        shape = RoundedCornerShape(14.dp),
+        color = CyberPanelBg.copy(alpha = 0.94f),
+        shape = RoundedCornerShape(8.dp),
         border = BorderStroke(1.dp, activeBorder)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .border(1.5.dp, activeBorder, CircleShape)
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.img_cyber_guide_avatar),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                contentDescription = null,
+                tint = if (isSpeaking) NeonCyan else TextSecondary,
+                modifier = Modifier.size(18.dp)
+            )
 
-            // Compact holographic audio waveform bars
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                modifier = Modifier.height(22.dp)
-            ) {
-                val multipliers = listOf(0.45f, 0.9f, 0.65f, 1.0f, 0.55f)
-                multipliers.forEachIndexed { idx, mult ->
-                    val frac = if (isSpeaking) {
-                        val offset = if (idx % 2 == 0) wavePhase else (1.35f - wavePhase)
-                        (mult * offset).coerceIn(0.25f, 1.0f)
-                    } else {
-                        0.22f
-                    }
-                    Box(
-                        modifier = Modifier
-                            .width(3.dp)
-                            .height((20f * frac).dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(if (isSpeaking) NeonCyan else TextSecondary.copy(alpha = 0.5f))
-                    )
-                }
-            }
-
+            Text(
+                text = if (isSpeaking) "SPEAKING" else "VOICE READY",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (isSpeaking) NeonCyan else TextSecondary
+            )
             if (isSpeaking && spokenText.isNotBlank()) {
                 Text(
                     text = spokenText,
@@ -320,7 +274,7 @@ fun HolographicCompanionWidget(
                     color = TextPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.width(120.dp)
+                    modifier = Modifier.width(112.dp)
                 )
             }
         }

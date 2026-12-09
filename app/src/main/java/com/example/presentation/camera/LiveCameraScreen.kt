@@ -67,7 +67,7 @@ import com.example.presentation.ActiveSheet
 import com.example.presentation.LiveCameraUiState
 import com.example.presentation.components.DangerBadge
 import com.example.presentation.components.DetectionOverlayCanvas
-import com.example.presentation.components.HolographicCompanionWidget
+import com.example.presentation.components.VoiceStatusWidget
 import com.example.presentation.components.HudStatusPill
 import com.example.presentation.components.dangerColor
 import com.example.ui.theme.CyberCardBg
@@ -183,9 +183,9 @@ fun LiveCameraScreen(
                     .padding(horizontal = 12.dp, vertical = 8.dp)
             )
 
-            // CORNER HOLOGRAPHIC AI COMPANION AVATAR & WAVEFORM (above floating HUD, unobtrusive)
+            // Voice activity stays visible without covering the camera's center.
             if (!accessibility.simplifiedHud) {
-                HolographicCompanionWidget(
+                VoiceStatusWidget(
                     isSpeaking = isSpeaking,
                     spokenText = lastSpokenText,
                     modifier = Modifier
@@ -251,7 +251,7 @@ private fun TopTelemetryHud(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = if (diagnostics.isOnline) "HYBRID READY" else "OFFLINE LOCAL",
+                    text = if (diagnostics.isOnline) "ONLINE" else "ON-DEVICE",
                     style = MaterialTheme.typography.labelSmall,
                     color = if (diagnostics.isOnline) SafeEmerald else TextSecondary
                 )

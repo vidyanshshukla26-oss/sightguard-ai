@@ -8,12 +8,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.R
 
-val RajdhaniFontFamily = FontFamily(
-    Font(R.font.rajdhani, FontWeight.Normal),
-    Font(R.font.rajdhani, FontWeight.SemiBold),
-    Font(R.font.rajdhani, FontWeight.Bold)
-)
-
 val InterFontFamily = FontFamily(
     Font(R.font.inter, FontWeight.Normal),
     Font(R.font.inter, FontWeight.Medium),
@@ -30,25 +24,25 @@ val JetBrainsMonoFontFamily = FontFamily(
 fun buildSightGuardTypography(scale: Float = 1.0f): Typography {
     return Typography(
         displayLarge = TextStyle(
-            fontFamily = RajdhaniFontFamily,
+            fontFamily = InterFontFamily,
             fontWeight = FontWeight.Bold,
             fontSize = (36 * scale).sp,
             lineHeight = (40 * scale).sp,
-            letterSpacing = 1.2.sp
+            letterSpacing = (-0.6).sp
         ),
         headlineMedium = TextStyle(
-            fontFamily = RajdhaniFontFamily,
+            fontFamily = InterFontFamily,
             fontWeight = FontWeight.Bold,
             fontSize = (24 * scale).sp,
             lineHeight = (28 * scale).sp,
-            letterSpacing = 0.8.sp
+            letterSpacing = (-0.3).sp
         ),
         titleLarge = TextStyle(
-            fontFamily = RajdhaniFontFamily,
+            fontFamily = InterFontFamily,
             fontWeight = FontWeight.SemiBold,
             fontSize = (20 * scale).sp,
             lineHeight = (24 * scale).sp,
-            letterSpacing = 0.6.sp
+            letterSpacing = 0.sp
         ),
         titleMedium = TextStyle(
             fontFamily = InterFontFamily,
@@ -72,11 +66,11 @@ fun buildSightGuardTypography(scale: Float = 1.0f): Typography {
             letterSpacing = 0.15.sp
         ),
         labelLarge = TextStyle(
-            fontFamily = RajdhaniFontFamily,
+            fontFamily = InterFontFamily,
             fontWeight = FontWeight.Bold,
             fontSize = (15 * scale).sp,
             lineHeight = (18 * scale).sp,
-            letterSpacing = 0.8.sp
+            letterSpacing = 0.2.sp
         ),
         labelSmall = TextStyle(
             fontFamily = JetBrainsMonoFontFamily,

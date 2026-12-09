@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">SightGuard AI</string>
-    <string name="brand_title">SIGHTGUARD AI</string>
-    <string name="brand_subtitle">TACTICAL ASSISTIVE VISION</string>
+    <string name="brand_title">SIGHTGUARD</string>
+    <string name="brand_subtitle">ASSISTIVE FIELD VIEW</string>
 
     <!-- Permission Screen -->
     <string name="permission_title">CAMERA VISION REQUIRED</string>
@@ -11,8 +11,8 @@
     <string name="action_open_app_settings">OPEN DEVICE SETTINGS</string>
 
     <!-- Live Camera HUD -->
-    <string name="status_ai_online">AI ONLINE</string>
-    <string name="status_ai_paused">AI PAUSED</string>
+    <string name="status_ai_online">GUIDANCE ON</string>
+    <string name="status_ai_paused">GUIDANCE PAUSED</string>
     <string name="status_depth_arcore">DEPTH: ARCORE</string>
     <string name="status_depth_sensor">DEPTH: SENSOR</string>
     <string name="status_depth_unavailable">DEPTH: N/A</string>
