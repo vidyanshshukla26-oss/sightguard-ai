@@ -16,6 +16,7 @@ interface DepthEstimationEngine {
     suspend fun checkAvailability(): DepthAvailabilityStatus
     fun measureDepthForBox(box: NormalizedBox, depthFrame: DepthMapFrame?): DepthMeasurement
     fun updateLatestDepthFrame(frame: DepthMapFrame)
+    fun clearLatestDepthFrame()
     fun latestDepthFrame(): DepthMapFrame?
     fun release()
 }

@@ -5,7 +5,6 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.MediaStore
 import android.util.Log
-import androidx.camera.view.PreviewView
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.viewModelScope
@@ -20,6 +19,7 @@ import com.example.core.audio.ProximityBeepManager
 import com.example.core.audio.SpeechAlertManager
 import com.example.core.audio.TtsStatus
 import com.example.core.camera.CameraCaptureController
+import com.example.core.camera.CameraPreviewHost
 import com.example.core.diagnostics.DeviceDiagnosticsMonitor
 import com.example.data.ai.GeminiCompanionRepository
 import com.example.data.ai.LocationProvider
@@ -217,32 +217,44 @@ class SightGuardViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    fun bindCameraPreview(lifecycleOwner: LifecycleOwner, previewView: PreviewView) {
+    fun bindCameraPreview(lifecycleOwner: LifecycleOwner, previewHost: CameraPreviewHost) {
         val front = _uiState.value.isFrontCamera
         cameraController.bindCamera(
             lifecycleOwner = lifecycleOwner,
-            previewView = previewView,
+            previewHost = previewHost,
             useFrontCamera = front,
             onCameraFrameTick = {
                 diagnosticsMonitor.recordCameraFrame()
             },
-            onFrameReadyForInference = { bitmap, rotation, timestampMs ->
-                runPerceptionCycle(bitmap, rotation, timestampMs)
+            onFrameReadyForInference = { bitmap, rotation, timestampMs, depthFrame ->
+                runPerceptionCycle(bitmap, rotation, timestampMs, depthFrame)
             },
             onCameraError = { errMsg ->
                 proximityBeepManager.stop()
+                depthEngine.clearLatestDepthFrame()
+                objectTracker.reset()
                 _uiState.value = _uiState.value.copy(
                     isCameraBound = false,
-                    cameraError = errMsg
+                    cameraError = errMsg,
+                    detectedObstacles = emptyList(),
+                    primaryHazard = null,
+                    depthStatus = _uiState.value.depthStatus.copy(
+                        activeSource = DepthSource.UNAVAILABLE,
+                        statusText = "Live depth unavailable."
+                    )
                 )
                 speechManager.speakConfirmation("Camera unavailable. $errMsg", audioSettings.value)
             },
-            onBound = { hasFlash ->
+            onBound = { hasFlash, depthSource, depthStatus ->
                 _uiState.value = _uiState.value.copy(
                     isCameraBound = true,
                     cameraError = null,
                     hasFlashUnit = hasFlash,
-                    isTorchEnabled = false
+                    isTorchEnabled = false,
+                    depthStatus = _uiState.value.depthStatus.copy(
+                        activeSource = depthSource,
+                        statusText = depthStatus
+                    )
                 )
             }
         )
@@ -251,7 +263,8 @@ class SightGuardViewModel(application: Application) : AndroidViewModel(applicati
     private suspend fun runPerceptionCycle(
         bitmap: Bitmap,
         rotationDegrees: Int,
-        timestampMs: Long
+        timestampMs: Long,
+        depthFrame: com.example.domain.model.DepthMapFrame?
     ) = withContext(Dispatchers.Default) {
         if (!_uiState.value.isAssistanceActive) return@withContext
         val startNs = System.nanoTime()
@@ -271,7 +284,11 @@ class SightGuardViewModel(application: Application) : AndroidViewModel(applicati
                 confidenceThreshold = currentSafety.minConfidenceThreshold
             )
 
-            val depthFrame = depthEngine.latestDepthFrame()
+            if (depthFrame == null) {
+                depthEngine.clearLatestDepthFrame()
+            } else {
+                depthEngine.updateLatestDepthFrame(depthFrame)
+            }
             val fused = fusionEngine.fuseFrame(
                 detections = detections,
                 depthFrame = depthFrame,
@@ -371,7 +388,7 @@ class SightGuardViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
-    fun toggleCameraLens(lifecycleOwner: LifecycleOwner, previewView: PreviewView) {
+    fun toggleCameraLens(lifecycleOwner: LifecycleOwner, previewHost: CameraPreviewHost) {
         val nextFront = !_uiState.value.isFrontCamera
         objectTracker.reset()
         _uiState.value = _uiState.value.copy(
@@ -380,7 +397,7 @@ class SightGuardViewModel(application: Application) : AndroidViewModel(applicati
             detectedObstacles = emptyList(),
             primaryHazard = null
         )
-        bindCameraPreview(lifecycleOwner, previewView)
+        bindCameraPreview(lifecycleOwner, previewHost)
         hapticManager.triggerActionConfirmation(safetySettings.value.hapticAlertsEnabled)
         if (accessibilitySettings.value.voiceConfirmations) {
             speechManager.speakConfirmation(

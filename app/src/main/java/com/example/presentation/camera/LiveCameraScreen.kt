@@ -1,7 +1,5 @@
 package com.example.presentation.camera
 
-import android.view.ViewGroup
-import androidx.camera.view.PreviewView
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -63,6 +61,7 @@ import com.example.domain.model.DepthSource
 import com.example.domain.model.DiagnosticsSnapshot
 import com.example.domain.model.FusedObstacle
 import com.example.domain.model.MotionTrend
+import com.example.core.camera.CameraPreviewHost
 import com.example.presentation.ActiveSheet
 import com.example.presentation.LiveCameraUiState
 import com.example.presentation.components.DangerBadge
@@ -84,9 +83,8 @@ import com.example.ui.theme.TextSecondary
 import kotlin.math.roundToInt
 
 /**
- * Primary Camera-First HUD screen occupying ~80% of the screen with live CameraX preview,
- * real-time detection overlays, nearest-obstacle HUD, subtle holographic AI avatar/waveform,
- * and oversized accessible bottom controls.
+ * Camera-first HUD with live preview, depth-aware detection overlays, nearest-obstacle status,
+ * voice activity, and accessible camera controls.
  */
 @Composable
 fun LiveCameraScreen(
@@ -95,29 +93,20 @@ fun LiveCameraScreen(
     accessibility: AccessibilitySettings,
     isSpeaking: Boolean,
     lastSpokenText: String,
-    onBindCamera: (androidx.lifecycle.LifecycleOwner, PreviewView) -> Unit,
+    onBindCamera: (androidx.lifecycle.LifecycleOwner, CameraPreviewHost) -> Unit,
     onToggleAssistance: () -> Unit,
     onRepeatVoice: () -> Unit,
     onToggleTorch: () -> Unit,
-    onSwitchCamera: (androidx.lifecycle.LifecycleOwner, PreviewView) -> Unit,
+    onSwitchCamera: (androidx.lifecycle.LifecycleOwner, CameraPreviewHost) -> Unit,
     onOpenSheet: (ActiveSheet) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val previewView = remember {
-        PreviewView(context).apply {
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            scaleType = PreviewView.ScaleType.FILL_CENTER
-            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-        }
-    }
+    val previewHost = remember { CameraPreviewHost(context) }
 
-    DisposableEffect(lifecycleOwner, previewView) {
-        onBindCamera(lifecycleOwner, previewView)
+    DisposableEffect(lifecycleOwner, previewHost) {
+        onBindCamera(lifecycleOwner, previewHost)
         onDispose { }
     }
 
@@ -134,7 +123,7 @@ fun LiveCameraScreen(
                 .background(CyberVoidBg)
         ) {
             AndroidView(
-                factory = { previewView },
+                factory = { previewHost },
                 modifier = Modifier.fillMaxSize()
             )
 
@@ -214,7 +203,7 @@ fun LiveCameraScreen(
             onRepeatVoice = onRepeatVoice,
             onOpenSettings = { onOpenSheet(ActiveSheet.SETTINGS) },
             onToggleTorch = onToggleTorch,
-            onSwitchCamera = { onSwitchCamera(lifecycleOwner, previewView) },
+            onSwitchCamera = { onSwitchCamera(lifecycleOwner, previewHost) },
             modifier = Modifier
                 .fillMaxWidth()
                 .background(CyberPanelBg)

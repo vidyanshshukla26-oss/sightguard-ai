@@ -71,6 +71,29 @@ class PerceptionPipelineTest {
         assertNotNull(measurement.distanceMeters)
         assertEquals(1.45f, measurement.distanceMeters!!, 0.02f)
 
+        depthEngine.updateLatestDepthFrame(frame)
+        assertTrue(
+            depthEngine.measureDepthForBox(
+                NormalizedBox(0.2f, 0.2f, 0.8f, 0.8f),
+                null
+            ).depthAvailable
+        )
+        depthEngine.clearLatestDepthFrame()
+        assertFalse(
+            depthEngine.measureDepthForBox(
+                NormalizedBox(0.2f, 0.2f, 0.8f, 0.8f),
+                null
+            ).depthAvailable
+        )
+
+        val unconfidentFrame = frame.copy(confidenceBuffer = FloatArray(400))
+        assertFalse(
+            depthEngine.measureDepthForBox(
+                NormalizedBox(0.2f, 0.2f, 0.8f, 0.8f),
+                unconfidentFrame
+            ).depthAvailable
+        )
+
         // Mostly invalid NaN buffer must be rejected honestly
         val sparseBuffer = FloatArray(400) { Float.NaN }
         sparseBuffer[190] = 1.2f
@@ -81,13 +104,41 @@ class PerceptionPipelineTest {
 
         // Verify DEPTH16 unsigned millimeter decoding
         val bytes = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN)
-        val sampleMm = (1500 and 0x1FFF) or (1 shl 13) // 1.5m
+        val sampleMm = 1500 // 1.5m
         bytes.putShort(sampleMm.toShort())
         bytes.putShort(0.toShort())
         bytes.flip()
         val decoded = ArCoreDepthEngine.decodeDepth16Buffer(bytes, 2, 1, 500L)
         assertEquals(1.5f, decoded.depthMetersBuffer!![0], 0.01f)
         assertTrue(decoded.depthMetersBuffer!![1].isNaN())
+
+        // DEPTH16 rows may include padding; decode samples by their reported row stride.
+        val paddedRows = ByteBuffer.allocate(12).order(ByteOrder.LITTLE_ENDIAN)
+        paddedRows.putShort(1000)
+        paddedRows.putShort(2000)
+        paddedRows.putShort(0) // row padding
+        paddedRows.putShort(3000)
+        paddedRows.putShort(4000)
+        paddedRows.putShort(0) // row padding
+        paddedRows.flip()
+        val confidence = ByteBuffer.wrap(
+            byteArrayOf(0xFF.toByte(), 0, 0xFF.toByte(), 0xFF.toByte())
+        )
+        val paddedDecoded = ArCoreDepthEngine.decodeDepth16Buffer(
+            paddedRows,
+            width = 2,
+            height = 2,
+            timestampMs = 501L,
+            rowStrideBytes = 6,
+            pixelStrideBytes = 2,
+            confidenceBytes = confidence,
+            confidenceRowStrideBytes = 2
+        )
+        assertEquals(1.0f, paddedDecoded.depthMetersBuffer!![0], 0.01f)
+        assertEquals(2.0f, paddedDecoded.depthMetersBuffer!![1], 0.01f)
+        assertEquals(3.0f, paddedDecoded.depthMetersBuffer!![2], 0.01f)
+        assertEquals(4.0f, paddedDecoded.depthMetersBuffer!![3], 0.01f)
+        assertEquals(0f, paddedDecoded.confidenceBuffer!![1], 0.001f)
     }
 
     @Test

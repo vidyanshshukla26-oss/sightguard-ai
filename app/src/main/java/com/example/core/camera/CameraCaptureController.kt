@@ -10,9 +10,13 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
-import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
+import com.example.domain.model.DepthMapFrame
+import com.example.domain.model.DepthSource
+import com.google.ar.core.ArCoreApk
+import com.google.ar.core.Config
+import com.google.ar.core.Session
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -29,6 +33,7 @@ class CameraCaptureController(private val context: Context) {
     private val analysisExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private var cameraProvider: ProcessCameraProvider? = null
     private var boundCamera: Camera? = null
+    private var arCoreCameraSurface: ArCoreCameraSurface? = null
 
     private val isProcessingFrame = AtomicBoolean(false)
     private val lastAnalyzedMs = AtomicLong(0L)
@@ -86,22 +91,38 @@ class CameraCaptureController(private val context: Context) {
 
     fun bindCamera(
         lifecycleOwner: LifecycleOwner,
-        previewView: PreviewView,
+        previewHost: CameraPreviewHost,
         useFrontCamera: Boolean,
         onCameraFrameTick: () -> Unit,
-        onFrameReadyForInference: suspend (Bitmap, Int, Long) -> Unit,
+        onFrameReadyForInference: suspend (Bitmap, Int, Long, DepthMapFrame?) -> Unit,
         onCameraError: (String) -> Unit,
-        onBound: (hasFlash: Boolean) -> Unit
+        onBound: (hasFlash: Boolean, depthSource: DepthSource, depthStatus: String) -> Unit
     ) {
         val providerFuture = ProcessCameraProvider.getInstance(context)
         providerFuture.addListener({
             try {
                 val provider = providerFuture.get()
                 cameraProvider = provider
+                provider.unbindAll()
+                releaseArCoreCamera()
+                boundCamera = null
+                previewHost.showCameraXPreview()
+
+                if (!useFrontCamera && bindArCoreCamera(
+                        lifecycleOwner = lifecycleOwner,
+                        previewHost = previewHost,
+                        onCameraFrameTick = onCameraFrameTick,
+                        onFrameReadyForInference = onFrameReadyForInference,
+                        onCameraError = onCameraError,
+                        onBound = onBound
+                    )
+                ) {
+                    return@addListener
+                }
 
                 val preview = Preview.Builder()
                     .build()
-                    .also { it.surfaceProvider = previewView.surfaceProvider }
+                    .also { it.surfaceProvider = previewHost.cameraXPreview.surfaceProvider }
 
                 val imageAnalysis = ImageAnalysis.Builder()
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
@@ -127,7 +148,11 @@ class CameraCaptureController(private val context: Context) {
                     imageAnalysis
                 )
                 boundCamera = camera
-                onBound(camera.cameraInfo.hasFlashUnit())
+                onBound(
+                    camera.cameraInfo.hasFlashUnit(),
+                    DepthSource.UNAVAILABLE,
+                    "Live depth unavailable in CameraX mode."
+                )
             } catch (e: Exception) {
                 Log.e(TAG, "CameraX bind failed", e)
                 onCameraError(e.localizedMessage ?: "Camera unavailable on this device.")
@@ -135,9 +160,77 @@ class CameraCaptureController(private val context: Context) {
         }, ContextCompat.getMainExecutor(context))
     }
 
+    private fun bindArCoreCamera(
+        lifecycleOwner: LifecycleOwner,
+        previewHost: CameraPreviewHost,
+        onCameraFrameTick: () -> Unit,
+        onFrameReadyForInference: suspend (Bitmap, Int, Long, DepthMapFrame?) -> Unit,
+        onCameraError: (String) -> Unit,
+        onBound: (hasFlash: Boolean, depthSource: DepthSource, depthStatus: String) -> Unit
+    ): Boolean {
+        if (ArCoreApk.getInstance().checkAvailability(previewHost.context) !=
+            ArCoreApk.Availability.SUPPORTED_INSTALLED
+        ) {
+            return false
+        }
+
+        var session: Session? = null
+        var preview: ArCoreCameraSurface? = null
+        try {
+            session = Session(previewHost.context)
+            if (!session.isDepthModeSupported(Config.DepthMode.AUTOMATIC)) {
+                session.close()
+                return false
+            }
+
+            session.configure(session.config.apply {
+                depthMode = Config.DepthMode.AUTOMATIC
+            })
+            val arCorePreview = ArCoreCameraSurface(
+                context = previewHost.context,
+                session = session,
+                lifecycleOwner = lifecycleOwner,
+                inferenceExecutor = analysisExecutor,
+                targetIntervalMs = { targetIntervalMs },
+                analysisEnabled = { analysisEnabled },
+                onCameraFrameTick = onCameraFrameTick,
+                onFrameReady = { bitmap, rotation, timestamp, depthFrame ->
+                    updateLatestSnapshot(bitmap)
+                    onFrameReadyForInference(bitmap, rotation, timestamp, depthFrame)
+                },
+                onSessionReady = {
+                    onBound(false, DepthSource.ARCORE, "ARCore live depth active.")
+                },
+                onCameraError = { error ->
+                    ContextCompat.getMainExecutor(context).execute {
+                        onCameraError(error)
+                    }
+                }
+            )
+            preview = arCorePreview
+            arCoreCameraSurface = arCorePreview
+            previewHost.showArCorePreview(arCorePreview)
+            return true
+        } catch (error: Exception) {
+            if (preview != null) {
+                preview.dispose()
+                if (arCoreCameraSurface === preview) arCoreCameraSurface = null
+            } else {
+                session?.close()
+            }
+            Log.i(TAG, "ARCore live depth could not be started; using CameraX.", error)
+            return false
+        }
+    }
+
+    private fun releaseArCoreCamera() {
+        arCoreCameraSurface?.dispose()
+        arCoreCameraSurface = null
+    }
+
     private fun processImageProxy(
         imageProxy: ImageProxy,
-        onFrameReadyForInference: suspend (Bitmap, Int, Long) -> Unit
+        onFrameReadyForInference: suspend (Bitmap, Int, Long, DepthMapFrame?) -> Unit
     ) {
         val now = System.currentTimeMillis()
         if (!analysisEnabled ||
@@ -165,7 +258,7 @@ class CameraCaptureController(private val context: Context) {
 
             lastAnalyzedMs.set(now)
             kotlinx.coroutines.runBlocking {
-                onFrameReadyForInference(uprightBitmap, rotation, now)
+                onFrameReadyForInference(uprightBitmap, rotation, now, null)
             }
             if (!uprightBitmap.isRecycled) {
                 uprightBitmap.recycle()
@@ -184,8 +277,14 @@ class CameraCaptureController(private val context: Context) {
         return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
     }
 
+    private fun updateLatestSnapshot(bitmap: Bitmap) {
+        val previous = latestUprightBitmap.getAndSet(bitmap.copy(Bitmap.Config.ARGB_8888, false))
+        if (previous != null && !previous.isRecycled) previous.recycle()
+    }
+
     fun release() {
         runCatching { cameraProvider?.unbindAll() }
+        releaseArCoreCamera()
         boundCamera = null
         latestUprightBitmap.getAndSet(null)?.let { if (!it.isRecycled) it.recycle() }
         analysisExecutor.shutdownNow()

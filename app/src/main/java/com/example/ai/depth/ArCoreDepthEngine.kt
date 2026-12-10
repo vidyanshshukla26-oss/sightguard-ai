@@ -19,10 +19,8 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Depth estimation engine following SightGuard AI's strict hardware priority & honesty rules:
- * 1. ARCore Depth API when supported & active
- * 2. Hardware DEPTH_OUTPUT camera capability check
- * 3. Honest UNAVAILABLE status (never fabricates metric distances)
+ * Supplies measured distance only from an active ARCore depth frame. Hardware capability checks
+ * are informational; they do not imply that a live depth stream is available.
  */
 class ArCoreDepthEngine(private val context: Context) : DepthEstimationEngine {
 
@@ -49,16 +47,12 @@ class ArCoreDepthEngine(private val context: Context) : DepthEstimationEngine {
             }.getOrDefault(false)
         }
 
-        val activeSource = when {
-            depthSupported -> DepthSource.ARCORE
-            hasHardwareDepth -> DepthSource.HARDWARE_SENSOR
-            else -> DepthSource.UNAVAILABLE
-        }
+        val activeSource = if (depthSupported) DepthSource.ARCORE else DepthSource.UNAVAILABLE
 
         val statusText = when {
             depthSupported -> "ARCore Depth API Ready"
             arCoreSupported -> "ARCore Supported (Depth service optional / inactive)"
-            hasHardwareDepth -> "Hardware Depth Sensor Available"
+            hasHardwareDepth -> "Hardware depth sensor detected; live depth unavailable"
             else -> "Depth Unavailable on Device"
         }
 
@@ -74,11 +68,15 @@ class ArCoreDepthEngine(private val context: Context) : DepthEstimationEngine {
         latestFrame.set(frame)
     }
 
+    override fun clearLatestDepthFrame() {
+        latestFrame.set(null)
+    }
+
     override fun latestDepthFrame(): DepthMapFrame? = latestFrame.get()
 
     /**
-     * Computes robust center-weighted median depth inside [box] using valid depth pixels.
-     * Rejects stale frames (> 1500ms) or sparse regions (< 25% valid pixels).
+     * Computes a robust center-weighted median using the valid depth pixels inside [box].
+     * Sparse or low-confidence regions are rejected.
      */
     override fun measureDepthForBox(
         box: NormalizedBox,
@@ -180,27 +178,49 @@ class ArCoreDepthEngine(private val context: Context) : DepthEstimationEngine {
     }
 
     companion object {
-        /**
-         * Decodes ARCore DEPTH16 byte buffer (little-endian unsigned 16-bit millimeters in lower 13 bits,
-         * 3-bit confidence in upper bits) into normalized metric FloatArray + confidence FloatArray.
-         */
+        /** Decodes ARCore raw DEPTH16 millimeters and its optional Y8 confidence plane. */
         fun decodeDepth16Buffer(
             rawBytes: ByteBuffer,
             width: Int,
             height: Int,
-            timestampMs: Long
+            timestampMs: Long,
+            rowStrideBytes: Int = width * 2,
+            pixelStrideBytes: Int = 2,
+            confidenceBytes: ByteBuffer? = null,
+            confidenceRowStrideBytes: Int = width,
+            confidencePixelStrideBytes: Int = 1
         ): DepthMapFrame {
+            require(width > 0 && height > 0) { "Depth image dimensions must be positive." }
+            require(rowStrideBytes >= (width - 1) * pixelStrideBytes + 2) {
+                "Depth image row stride is smaller than its pixel data."
+            }
+            require(pixelStrideBytes >= 2) { "DEPTH16 pixels must contain two bytes." }
+
             val count = width * height
             val meters = FloatArray(count)
             val confidences = FloatArray(count)
-            val shortBuf = rawBytes.order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
-            val limit = min(count, shortBuf.remaining())
-            for (i in 0 until limit) {
-                val sample = shortBuf.get(i).toInt() and 0xFFFF
-                val depthMm = sample and 0x1FFF
-                val confBits = (sample ushr 13) and 0x7
-                meters[i] = if (depthMm == 0) Float.NaN else depthMm / 1000f
-                confidences[i] = if (confBits == 0) 1.0f else (8 - confBits) / 7f
+            val buffer = rawBytes.duplicate().order(ByteOrder.LITTLE_ENDIAN)
+            val baseOffset = buffer.position()
+            val limit = buffer.limit()
+            val confidenceBuffer = confidenceBytes?.duplicate()
+            val confidenceBaseOffset = confidenceBuffer?.position() ?: 0
+            val confidenceLimit = confidenceBuffer?.limit() ?: 0
+            for (y in 0 until height) {
+                for (x in 0 until width) {
+                    val offset = baseOffset + y * rowStrideBytes + x * pixelStrideBytes
+                    if (offset + 1 >= limit) continue
+                    val depthMm = (buffer.get(offset).toInt() and 0xFF) or
+                        ((buffer.get(offset + 1).toInt() and 0xFF) shl 8)
+                    val index = y * width + x
+                    meters[index] = if (depthMm == 0) Float.NaN else depthMm / 1000f
+                    val confidenceOffset = confidenceBaseOffset +
+                        y * confidenceRowStrideBytes + x * confidencePixelStrideBytes
+                    confidences[index] = when {
+                        confidenceBuffer == null -> 1f
+                        confidenceOffset >= confidenceLimit -> 0f
+                        else -> (confidenceBuffer.get(confidenceOffset).toInt() and 0xFF) / 255f
+                    }
+                }
             }
             return DepthMapFrame(
                 width = width,

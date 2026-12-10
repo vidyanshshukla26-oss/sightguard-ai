@@ -28,6 +28,7 @@ import com.example.data.local.DetectionEventEntity
 import com.example.data.local.DetectionHistoryCsv
 import com.example.presentation.ActiveSheet
 import com.example.presentation.SightGuardViewModel
+import com.example.core.camera.CameraPreviewHost
 import com.example.presentation.camera.CameraPermissionScreen
 import com.example.presentation.camera.LiveCameraScreen
 import com.example.presentation.sheets.DiagnosticsHistorySheet
@@ -127,14 +128,14 @@ class MainActivity : ComponentActivity() {
                         accessibility = accessibility,
                         isSpeaking = isSpeaking,
                         lastSpokenText = lastSpokenText,
-                        onBindCamera = { owner, previewView ->
-                            viewModel.bindCameraPreview(owner, previewView)
+                        onBindCamera = { owner, previewHost ->
+                            viewModel.bindCameraPreview(owner, previewHost)
                         },
                         onToggleAssistance = { viewModel.toggleAssistance() },
                         onRepeatVoice = { viewModel.repeatLastAnnouncement() },
                         onToggleTorch = { viewModel.toggleTorch() },
-                        onSwitchCamera = { owner, previewView ->
-                            viewModel.toggleCameraLens(owner, previewView)
+                        onSwitchCamera = { owner, previewHost ->
+                            viewModel.toggleCameraLens(owner, previewHost)
                         },
                         onOpenSheet = { sheet -> viewModel.openSheet(sheet) }
                     )
