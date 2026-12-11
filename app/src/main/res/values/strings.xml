@@ -25,6 +25,9 @@
     <string name="action_pause_assistance">PAUSE</string>
     <string name="action_resume_assistance">RESUME</string>
     <string name="action_voice_repeat">REPEAT</string>
+    <string name="action_voice_commands_start">Start voice commands</string>
+    <string name="action_voice_commands_stop">Stop voice commands</string>
+    <string name="status_voice_commands_listening">VOICE LISTENING</string>
     <string name="action_settings">SETTINGS</string>
     <string name="action_torch">Torch</string>
     <string name="action_switch_camera">Switch Camera</string>

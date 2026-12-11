@@ -18,6 +18,9 @@ import com.example.core.audio.HapticFeedbackManager
 import com.example.core.audio.ProximityBeepManager
 import com.example.core.audio.SpeechAlertManager
 import com.example.core.audio.TtsStatus
+import com.example.core.audio.VoiceCommand
+import com.example.core.audio.VoiceCommandManager
+import com.example.core.audio.VoiceCommandStatus
 import com.example.core.camera.CameraCaptureController
 import com.example.core.camera.CameraPreviewHost
 import com.example.core.diagnostics.DeviceDiagnosticsMonitor
@@ -96,6 +99,7 @@ class SightGuardViewModel(application: Application) : AndroidViewModel(applicati
     private val hazardEngine = HazardPrioritizationEngine()
 
     private val speechManager = SpeechAlertManager(application)
+    private val voiceCommandManager = VoiceCommandManager(application, ::handleVoiceCommand)
     private val proximityBeepManager = ProximityBeepManager()
     private val hapticManager = HapticFeedbackManager(application)
     private val diagnosticsMonitor = DeviceDiagnosticsMonitor(application)
@@ -130,6 +134,7 @@ class SightGuardViewModel(application: Application) : AndroidViewModel(applicati
     val ttsStatus: StateFlow<TtsStatus> = speechManager.ttsStatus
     val isSpeaking: StateFlow<Boolean> = speechManager.isSpeaking
     val lastSpokenText: StateFlow<String> = speechManager.lastSpokenText
+    val voiceCommandStatus: StateFlow<VoiceCommandStatus> = voiceCommandManager.status
 
     private val _uiState = MutableStateFlow(LiveCameraUiState())
     val uiState: StateFlow<LiveCameraUiState> = _uiState.asStateFlow()
@@ -342,9 +347,13 @@ class SightGuardViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     fun toggleAssistance() {
-        val next = !_uiState.value.isAssistanceActive
-        cameraController.setAnalysisEnabled(next)
-        if (!next) {
+        setAssistanceActive(!_uiState.value.isAssistanceActive)
+    }
+
+    private fun setAssistanceActive(active: Boolean) {
+        if (_uiState.value.isAssistanceActive == active) return
+        cameraController.setAnalysisEnabled(active)
+        if (!active) {
             objectTracker.reset()
             speechManager.stopSpeaking()
             proximityBeepManager.stop()
@@ -363,6 +372,26 @@ class SightGuardViewModel(application: Application) : AndroidViewModel(applicati
             }
         }
         hapticManager.triggerActionConfirmation(safetySettings.value.hapticAlertsEnabled)
+    }
+
+    private fun handleVoiceCommand(command: VoiceCommand) {
+        when (command) {
+            VoiceCommand.PAUSE -> setAssistanceActive(false)
+            VoiceCommand.RESUME -> setAssistanceActive(true)
+            VoiceCommand.REPEAT -> repeatLastAnnouncement()
+        }
+    }
+
+    fun startVoiceCommands() {
+        voiceCommandManager.start()
+    }
+
+    fun stopVoiceCommands() {
+        voiceCommandManager.stop()
+    }
+
+    fun reportVoiceCommandPermissionDenied() {
+        voiceCommandManager.reportPermissionDenied()
     }
 
     fun repeatLastAnnouncement() {
@@ -581,6 +610,7 @@ class SightGuardViewModel(application: Application) : AndroidViewModel(applicati
     fun hasLocationPermission(): Boolean = locationProvider.hasLocationPermission()
 
     override fun onCleared() {
+        voiceCommandManager.stop()
         super.onCleared()
         cameraController.release()
         mlKitEngine.close()

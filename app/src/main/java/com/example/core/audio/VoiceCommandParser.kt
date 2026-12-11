@@ -1,0 +1,26 @@
+package com.example.core.audio
+
+import java.util.Locale
+
+enum class VoiceCommand {
+    PAUSE,
+    RESUME,
+    REPEAT
+}
+
+object VoiceCommandParser {
+    fun parse(transcript: String): VoiceCommand? {
+        val normalized = transcript
+            .lowercase(Locale.ROOT)
+            .filter { it.isLetterOrDigit() || it.isWhitespace() }
+            .trim()
+            .replace(Regex("\\s+"), " ")
+
+        return when (normalized) {
+            "pause", "pause assistance" -> VoiceCommand.PAUSE
+            "resume", "resume assistance", "start assistance" -> VoiceCommand.RESUME
+            "repeat", "repeat alert", "repeat last alert" -> VoiceCommand.REPEAT
+            else -> null
+        }
+    }
+}

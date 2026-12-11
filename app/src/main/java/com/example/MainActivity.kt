@@ -60,6 +60,7 @@ class MainActivity : ComponentActivity() {
             val ttsStatus by viewModel.ttsStatus.collectAsStateWithLifecycle()
             val isSpeaking by viewModel.isSpeaking.collectAsStateWithLifecycle()
             val lastSpokenText by viewModel.lastSpokenText.collectAsStateWithLifecycle()
+            val voiceCommandStatus by viewModel.voiceCommandStatus.collectAsStateWithLifecycle()
             val history by viewModel.recentHistory.collectAsStateWithLifecycle()
             val companionMessages by viewModel.companionMessages.collectAsStateWithLifecycle()
             val companionState by viewModel.companionState.collectAsStateWithLifecycle()
@@ -82,6 +83,14 @@ class MainActivity : ComponentActivity() {
                 )
             }
             var permanentlyDenied by remember { mutableStateOf(false) }
+            var hasMicrophonePermission by remember {
+                mutableStateOf(
+                    ContextCompat.checkSelfPermission(
+                        this@MainActivity,
+                        Manifest.permission.RECORD_AUDIO
+                    ) == PackageManager.PERMISSION_GRANTED
+                )
+            }
 
             val cameraPermissionLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.RequestPermission()
@@ -95,11 +104,26 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            val microphonePermissionLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                hasMicrophonePermission = granted
+                if (granted) {
+                    viewModel.startVoiceCommands()
+                } else {
+                    viewModel.reportVoiceCommandPermissionDenied()
+                }
+            }
+
             // Re-check permission if returning from Android system settings
             LaunchedEffect(Unit) {
                 hasCameraPermission = ContextCompat.checkSelfPermission(
                     this@MainActivity,
                     Manifest.permission.CAMERA
+                ) == PackageManager.PERMISSION_GRANTED
+                hasMicrophonePermission = ContextCompat.checkSelfPermission(
+                    this@MainActivity,
+                    Manifest.permission.RECORD_AUDIO
                 ) == PackageManager.PERMISSION_GRANTED
             }
 
@@ -128,11 +152,22 @@ class MainActivity : ComponentActivity() {
                         accessibility = accessibility,
                         isSpeaking = isSpeaking,
                         lastSpokenText = lastSpokenText,
+                        voiceCommandStatus = voiceCommandStatus,
                         onBindCamera = { owner, previewHost ->
                             viewModel.bindCameraPreview(owner, previewHost)
                         },
                         onToggleAssistance = { viewModel.toggleAssistance() },
                         onRepeatVoice = { viewModel.repeatLastAnnouncement() },
+                        onToggleVoiceCommands = {
+                            if (voiceCommandStatus.isListening) {
+                                viewModel.stopVoiceCommands()
+                            } else if (hasMicrophonePermission) {
+                                viewModel.startVoiceCommands()
+                            } else {
+                                microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            }
+                        },
+                        onStopVoiceCommands = { viewModel.stopVoiceCommands() },
                         onToggleTorch = { viewModel.toggleTorch() },
                         onSwitchCamera = { owner, previewHost ->
                             viewModel.toggleCameraLens(owner, previewHost)

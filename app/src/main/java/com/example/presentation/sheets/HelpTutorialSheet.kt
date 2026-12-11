@@ -56,7 +56,9 @@ fun HelpTutorialSheet(
         "Step 3: Use the large bottom dock anytime. Left pauses or resumes assistance. Center repeats the last obstacle alert. Right opens settings." to
             "Large Accessible Bottom Controls",
         "Step 4: Tap the top-right AI Companion icon when online to ask questions about a live snapshot, upload a photo, or search nearby places grounded with Google Maps." to
-            "Hybrid Gemini & Maps Companion"
+            "Hybrid Gemini & Maps Companion",
+        "Step 5: Grant microphone permission and tap the microphone button to enable on-device voice commands. Say pause, resume, or repeat. Tap again to stop; listening also stops when SightGuard leaves the foreground. This requires Android 12 or later and an available on-device speech recognizer." to
+            "Private Hands-Free Voice Commands"
     )
 
     ModalBottomSheet(
@@ -149,7 +151,8 @@ fun HelpTutorialSheet(
                     Text(
                         text = "• SightGuard AI is a supplemental situational awareness tool—never a replacement for a white cane, guide dog, or orientation & mobility training.\n" +
                             "• On devices without ARCore Depth support, exact metric distance is marked unavailable rather than estimated.\n" +
-                            "• Drop-offs, glass doors, low curbs, and fast-moving traffic may not always be detected in poor lighting or narrow camera angles.",
+                        "• Drop-offs, glass doors, low curbs, and fast-moving traffic may not always be detected in poor lighting or narrow camera angles.\n" +
+                        "• Voice commands are opt-in, use the device's on-device recognizer, and are limited to English pause, resume, and repeat commands.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = TextPrimary
                     )

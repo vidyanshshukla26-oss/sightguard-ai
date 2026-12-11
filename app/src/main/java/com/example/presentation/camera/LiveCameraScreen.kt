@@ -26,6 +26,8 @@ import androidx.compose.material.icons.filled.Cameraswitch
 import androidx.compose.material.icons.filled.FlashlightOff
 import androidx.compose.material.icons.filled.FlashlightOn
 import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
@@ -55,6 +57,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.example.core.audio.VoiceCommandStatus
 import com.example.R
 import com.example.domain.model.AccessibilitySettings
 import com.example.domain.model.DepthSource
@@ -93,9 +98,12 @@ fun LiveCameraScreen(
     accessibility: AccessibilitySettings,
     isSpeaking: Boolean,
     lastSpokenText: String,
+    voiceCommandStatus: VoiceCommandStatus,
     onBindCamera: (androidx.lifecycle.LifecycleOwner, CameraPreviewHost) -> Unit,
     onToggleAssistance: () -> Unit,
     onRepeatVoice: () -> Unit,
+    onToggleVoiceCommands: () -> Unit,
+    onStopVoiceCommands: () -> Unit,
     onToggleTorch: () -> Unit,
     onSwitchCamera: (androidx.lifecycle.LifecycleOwner, CameraPreviewHost) -> Unit,
     onOpenSheet: (ActiveSheet) -> Unit,
@@ -108,6 +116,17 @@ fun LiveCameraScreen(
     DisposableEffect(lifecycleOwner, previewHost) {
         onBindCamera(lifecycleOwner, previewHost)
         onDispose { }
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) onStopVoiceCommands()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            onStopVoiceCommands()
+        }
     }
 
     Column(
@@ -201,6 +220,8 @@ fun LiveCameraScreen(
             hasFlashUnit = uiState.hasFlashUnit,
             onToggleAssistance = onToggleAssistance,
             onRepeatVoice = onRepeatVoice,
+            voiceCommandStatus = voiceCommandStatus,
+            onToggleVoiceCommands = onToggleVoiceCommands,
             onOpenSettings = { onOpenSheet(ActiveSheet.SETTINGS) },
             onToggleTorch = onToggleTorch,
             onSwitchCamera = { onSwitchCamera(lifecycleOwner, previewHost) },
@@ -494,8 +515,10 @@ private fun BottomControlDock(
     isAssistanceActive: Boolean,
     isTorchEnabled: Boolean,
     hasFlashUnit: Boolean,
+    voiceCommandStatus: VoiceCommandStatus,
     onToggleAssistance: () -> Unit,
     onRepeatVoice: () -> Unit,
+    onToggleVoiceCommands: () -> Unit,
     onOpenSettings: () -> Unit,
     onToggleTorch: () -> Unit,
     onSwitchCamera: () -> Unit,
@@ -599,7 +622,7 @@ private fun BottomControlDock(
         // Secondary quick camera utility strip (Torch + Switch Camera)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             FilledTonalIconButton(
@@ -619,6 +642,49 @@ private fun BottomControlDock(
                 )
             }
 
+            val voiceCommandAction = stringResource(
+                if (voiceCommandStatus.isListening) {
+                    R.string.action_voice_commands_stop
+                } else {
+                    R.string.action_voice_commands_start
+                }
+            )
+            FilledTonalIconButton(
+                onClick = onToggleVoiceCommands,
+                modifier = Modifier
+                    .size(48.dp)
+                    .testTag("voice_commands_button")
+                    .semantics {
+                        contentDescription = "$voiceCommandAction. ${voiceCommandStatus.message}"
+                        liveRegion = LiveRegionMode.Polite
+                    },
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = if (voiceCommandStatus.isListening) {
+                        NeonCyan.copy(alpha = 0.25f)
+                    } else {
+                        CyberCardBg
+                    },
+                    contentColor = if (voiceCommandStatus.isListening) NeonCyan else TextSecondary
+                )
+            ) {
+                Icon(
+                    imageVector = if (voiceCommandStatus.isListening) {
+                        Icons.Filled.Mic
+                    } else {
+                        Icons.Filled.MicOff
+                    },
+                    contentDescription = null
+                )
+            }
+            if (voiceCommandStatus.isListening) {
+                Text(
+                    text = stringResource(R.string.status_voice_commands_listening),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = HazardCrimson,
+                    maxLines = 1
+                )
+            }
+
             Text(
                 text = stringResource(R.string.safety_disclaimer_short),
                 style = MaterialTheme.typography.labelSmall,
@@ -627,7 +693,7 @@ private fun BottomControlDock(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .weight(1f)
-                    .padding(horizontal = 10.dp)
+                    .padding(horizontal = 4.dp)
             )
 
             FilledTonalIconButton(
