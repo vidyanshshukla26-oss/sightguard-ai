@@ -5,7 +5,8 @@ import java.util.Locale
 enum class VoiceCommand {
     PAUSE,
     RESUME,
-    REPEAT
+    REPEAT,
+    SUMMARIZE_SCENE
 }
 
 object VoiceCommandParser {
@@ -20,6 +21,8 @@ object VoiceCommandParser {
             "pause", "pause assistance" -> VoiceCommand.PAUSE
             "resume", "resume assistance", "start assistance" -> VoiceCommand.RESUME
             "repeat", "repeat alert", "repeat last alert" -> VoiceCommand.REPEAT
+            "summarize scene", "scene summary", "describe scene", "what do you see" ->
+                VoiceCommand.SUMMARIZE_SCENE
             else -> null
         }
     }

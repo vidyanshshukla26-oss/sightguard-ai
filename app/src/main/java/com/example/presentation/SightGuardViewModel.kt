@@ -17,6 +17,7 @@ import com.example.ai.tracking.ObjectTracker
 import com.example.core.audio.HapticFeedbackManager
 import com.example.core.audio.ProximityBeepManager
 import com.example.core.audio.SpeechAlertManager
+import com.example.core.audio.SceneSummaryFormatter
 import com.example.core.audio.TtsStatus
 import com.example.core.audio.VoiceCommand
 import com.example.core.audio.VoiceCommandManager
@@ -379,6 +380,13 @@ class SightGuardViewModel(application: Application) : AndroidViewModel(applicati
             VoiceCommand.PAUSE -> setAssistanceActive(false)
             VoiceCommand.RESUME -> setAssistanceActive(true)
             VoiceCommand.REPEAT -> repeatLastAnnouncement()
+            VoiceCommand.SUMMARIZE_SCENE -> speechManager.speakConfirmation(
+                SceneSummaryFormatter.format(
+                    obstacles = _uiState.value.detectedObstacles,
+                    useFineDirection = safetySettings.value.fineDirectionalZones
+                ),
+                audioSettings.value
+            )
         }
     }
 

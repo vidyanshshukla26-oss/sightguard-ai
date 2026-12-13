@@ -12,6 +12,7 @@ class VoiceCommandParserTest {
         assertEquals(VoiceCommand.PAUSE, VoiceCommandParser.parse("Pause assistance!"))
         assertEquals(VoiceCommand.RESUME, VoiceCommandParser.parse("START assistance."))
         assertEquals(VoiceCommand.REPEAT, VoiceCommandParser.parse("Repeat last alert"))
+        assertEquals(VoiceCommand.SUMMARIZE_SCENE, VoiceCommandParser.parse("What do you see?"))
     }
 
     @Test

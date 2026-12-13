@@ -68,7 +68,7 @@ class VoiceCommandManager(
         shouldListen = true
         _status.value = VoiceCommandStatus(
             isListening = true,
-            message = "Listening on this device. Say pause, resume, or repeat."
+            message = "Listening on this device. Say pause, resume, repeat, or summarize scene."
         )
         startRecognitionRequest()
     }
@@ -145,7 +145,7 @@ class VoiceCommandManager(
             if (command == null) {
                 _status.value = VoiceCommandStatus(
                     isListening = true,
-                    message = "No supported command heard. Listening for pause, resume, or repeat."
+                    message = "No supported command heard. Listening for pause, resume, repeat, or summarize scene."
                 )
             } else {
                 _status.value = VoiceCommandStatus(
